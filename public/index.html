@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Control Financiero y Cuotas de Asociación</title>
+  
+  <link rel = "stylesheet" href = "./styles.css" />
+</head>
+<body>
+  <main class="container">
+    
+    <section id="loginView" class="card login-card" aria-label="Inicio de sesión">
+      <header>
+        <h1 class="card__title">Acceso al Sistema Financiero</h1>
+        <p class="text-muted">
+          Demo — Admin: <strong>admin@asociacion.org</strong> / 123456<br />
+          Socio: <strong>ana.lopez@asociacion.org</strong> / 123456
+        </p>
+      </header>
+
+      <form id="loginForm" onsubmit="event.preventDefault(); login();">
+        <div class="form-group">
+          <label for="loginCorreo">Correo electrónico</label>
+          <input type="email" id="loginCorreo" autocomplete="username" required />
+        </div>
+
+        <div class="form-group">
+          <label for="loginPass">Contraseña</label>
+          <input type="password" id="loginPass" autocomplete="current-password" required />
+        </div>
+
+        <button type="submit">Iniciar Sesión</button>
+        <p id="loginError" class="text-danger" role="alert"></p>
+      </form>
+    </section>
+
+    <!-- ================= APLICACIÓN PRINCIPAL ================= -->
+    <section id="appView" class="hidden" aria-label="Sistema de control financiero">
+      <header class="topbar no-print">
+        <div>
+          <h1>Control Financiero y Cuotas</h1>
+          <p id="userInfo" class="topbar__meta"></p>
+        </div>
+        <button type="button" class="btn-auto btn-secondary" onclick="logout()">Cerrar Sesión</button>
+      </header>
+
+      <!-- ============ PANEL ADMINISTRADOR ============ -->
+      <div id="adminView" class="hidden">
+        <section class="grid-kpis no-print" aria-label="Indicadores financieros globales">
+          <article class="card">
+            <span class="kpi__label">Total Recaudado</span>
+            <h2 id="kpiRecaudado" class="kpi__value text-ok">$0.00</h2>
+          </article>
+          <article class="card">
+            <span class="kpi__label">Total Gastado</span>
+            <h2 id="kpiGastado" class="kpi__value text-danger">$0.00</h2>
+          </article>
+          <article class="card">
+            <span class="kpi__label">Saldo Neto Disponible</span>
+            <h2 id="kpiNeto" class="kpi__value text-primary">$0.00</h2>
+          </article>
+          <article class="card">
+            <span class="kpi__label">Por Cobrar (cartera)</span>
+            <h2 id="kpiPorCobrar" class="kpi__value text-warn">$0.00</h2>
+          </article>
+        </section>
+
+        <nav class="tabs no-print" aria-label="Módulos de administración">
+          <button type="button" id="btnTabCargos" class="btn-auto btn-secondary" onclick="mostrarTab('tabCargos')">Cargos y Abonos</button>
+          <button type="button" id="btnTabEgresos" class="btn-auto btn-secondary" onclick="mostrarTab('tabEgresos')">Egresos</button>
+          <button type="button" id="btnTabCorte" class="btn-auto btn-secondary" onclick="mostrarTab('tabCorte')">Corte de Caja</button>
+          <button type="button" id="btnTabMiembros" class="btn-auto btn-secondary" onclick="mostrarTab('tabMiembros')">Miembros</button>
+        </nav>
+
+        <!-- Módulo 1: Cargos y Abonos -->
+        <section id="tabCargos" class="no-print" aria-label="Gestión de cargos y abonos">
+          <div class="grid-2">
+            <article class="card">
+              <h2 class="card__title">Emitir Nuevo Cargo</h2>
+
+              <div class="form-group">
+                <label for="cargoTipo">Tipo de Cargo</label>
+                <select id="cargoTipo" onchange="ajustarFormCargo()">
+                  <option value="CUOTA_MENSUAL">Cuota Mensual</option>
+                  <option value="EXTRAORDINARIO">Cargo Extraordinario</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label for="cargoUsuario">Socio asignado</label>
+                <select id="cargoUsuario"></select>
+              </div>
+
+              <label class="checkbox-row">
+                <input type="checkbox" id="cargoTodos" onchange="ajustarFormCargo()" />
+                Aplicar a todo el padrón activo
+              </label>
+
+              <div class="form-group">
+                <label for="cargoConcepto">Concepto</label>
+                <input type="text" id="cargoConcepto" maxlength="150" placeholder="Ej. Cuota Ordinaria Enero 2027" />
+              </div>
+
+              <div id="grupoPeriodo" class="grid-2">
+                <div class="form-group">
+                  <label for="cargoMes">Mes (1-12)</label>
+                  <input type="number" id="cargoMes" min="1" max="12" />
+                </div>
+                <div class="form-group">
+                  <label for="cargoAnio">Año</label>
+                  <input type="number" id="cargoAnio" min="2000" max="2100" />
+                </div>
+              </div>
+
+              <div class="grid-2">
+                <div class="form-group">
+                  <label for="cargoMonto">Monto ($)</label>
+                  <input type="number" id="cargoMonto" step="0.01" min="0" placeholder="Vacío = cuota base del socio" />
+                </div>
+                <div class="form-group">
+                  <label for="cargoVence">Fecha de vencimiento</label>
+                  <input type="date" id="cargoVence" />
+                </div>
+              </div>
+
+              <button type="button" onclick="crearCargo()">Generar Cargo</button>
+            </article>
+
+            <article class="card">
+              <h2 class="card__title">Registrar Pago / Parcialidad</h2>
+
+              <div class="form-group">
+                <label for="pagoCargoSelect">Cargo Pendiente o Parcial</label>
+                <select id="pagoCargoSelect"></select>
+              </div>
+
+              <div class="form-group">
+                <label for="pagoMonto">Monto a Abonar ($)</label>
+                <input type="number" id="pagoMonto" step="0.01" min="0" placeholder="0.00" />
+                <button type="button" class="btn-sm btn-secondary" style="margin-top:6px" onclick="liquidarTodo()">Liquidar saldo completo</button>
+              </div>
+
+              <div class="form-group">
+                <label for="pagoMetodo">Método de Pago</label>
+                <select id="pagoMetodo">
+                  <option value="EFECTIVO">Efectivo</option>
+                  <option value="TRANSFERENCIA">Transferencia</option>
+                  <option value="TARJETA">Tarjeta</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label for="pagoRef">Referencia / Folio</label>
+                <input type="text" id="pagoRef" maxlength="80" placeholder="Ej. TRF-12345" />
+              </div>
+
+              <button type="button" onclick="registrarPago()">Registrar Abono</button>
+            </article>
+          </div>
+
+          <article class="card">
+            <h2 class="card__title">Estado de Cargos</h2>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>ID</th><th>Socio</th><th>Concepto</th><th>Vence</th>
+                    <th>Total</th><th>Pagado</th><th>Pendiente</th><th>Estatus</th>
+                  </tr>
+                </thead>
+                <tbody id="tablaCargos"></tbody>
+              </table>
+            </div>
+          </article>
+        </section>
+
+        <!-- Módulo 2: Egresos -->
+        <section id="tabEgresos" class="hidden no-print" aria-label="Control de egresos">
+          <article class="card login-card">
+            <h2 class="card__title">Registrar Egreso Operativo</h2>
+
+            <div class="form-group">
+              <label for="egrConcepto">Concepto</label>
+              <input type="text" id="egrConcepto" maxlength="150" />
+            </div>
+            <div class="form-group">
+              <label for="egrCategoria">Categoría</label>
+              <input type="text" id="egrCategoria" maxlength="60" list="listaCategorias" placeholder="Mantenimiento, Papelería, Eventos..." />
+              <datalist id="listaCategorias">
+                <option value="Mantenimiento"></option><option value="Papelería"></option>
+                <option value="Eventos"></option><option value="Servicios"></option>
+              </datalist>
+            </div>
+            <div class="form-group">
+              <label for="egrMonto">Monto ($)</label>
+              <input type="number" id="egrMonto" step="0.01" min="0" />
+            </div>
+            <div class="form-group">
+              <label for="egrRef">Comprobante / Folio</label>
+              <input type="text" id="egrRef" maxlength="100" />
+            </div>
+
+            <button type="button" onclick="registrarEgreso()">Guardar Egreso</button>
+          </article>
+
+          <article class="card">
+            <h2 class="card__title">Historial de Egresos</h2>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>Folio</th><th>Fecha</th><th>Concepto</th><th>Categoría</th><th>Monto</th><th>Comprobante</th></tr>
+                </thead>
+                <tbody id="tablaEgresos"></tbody>
+              </table>
+            </div>
+          </article>
+        </section>
+
+        <!-- Módulo 3: Corte de Caja -->
+        <section id="tabCorte" class="hidden" aria-label="Corte de caja por rango de fechas">
+          <article class="card no-print">
+            <h2 class="card__title">Generar Corte de Caja por Rango de Fechas</h2>
+
+            <div class="grid-corte">
+              <div class="form-group">
+                <label for="corteInicio">Fecha Inicio</label>
+                <input type="date" id="corteInicio" />
+              </div>
+              <div class="form-group">
+                <label for="corteFin">Fecha Fin</label>
+                <input type="date" id="corteFin" />
+              </div>
+              <div class="form-group action-row">
+                <button type="button" class="btn-auto" onclick="generarCorte()">Consultar</button>
+                <button type="button" class="btn-auto btn-ok" onclick="exportarCSV()">CSV / Excel</button>
+                <button type="button" class="btn-auto btn-secondary" onclick="imprimirCorte()">PDF / Imprimir</button>
+              </div>
+            </div>
+          </article>
+
+          <article id="resultadoCorte" class="card hidden">
+            <p class="print-only">Asociación — Reporte generado el <span id="lblGenerado"></span> por <span id="lblGeneradoPor"></span></p>
+            <h2 class="card__title">Reporte de Corte de Caja (<span id="lblRango"></span>)</h2>
+
+            <div class="grid-kpis">
+              <div><span class="kpi__label">Saldo Inicial Acumulado</span><h3 id="corteInicial" class="kpi__value">$0.00</h3></div>
+              <div><span class="kpi__label">Ingresos del Periodo</span><h3 id="corteIngresos" class="kpi__value text-ok">$0.00</h3></div>
+              <div><span class="kpi__label">Egresos del Periodo</span><h3 id="corteEgresos" class="kpi__value text-danger">$0.00</h3></div>
+              <div><span class="kpi__label">Balance Neto del Periodo</span><h3 id="corteNeto" class="kpi__value">$0.00</h3></div>
+              <div><span class="kpi__label">Saldo Final en Caja</span><h3 id="corteFinal" class="kpi__value text-primary">$0.00</h3></div>
+            </div>
+
+            <h3 class="card__subtitle">Desglose de Ingresos</h3>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>Folio</th><th>Fecha</th><th>Miembro</th><th>Concepto</th><th>Método</th><th>Referencia</th><th>Monto</th></tr>
+                </thead>
+                <tbody id="corteTablaIng"></tbody>
+              </table>
+            </div>
+
+            <h3 class="card__subtitle">Desglose de Egresos</h3>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>Folio</th><th>Fecha</th><th>Concepto</th><th>Categoría</th><th>Monto</th><th>Comprobante</th></tr>
+                </thead>
+                <tbody id="corteTablaEgr"></tbody>
+              </table>
+            </div>
+          </article>
+        </section>
+
+        <!-- Módulo 4: Miembros -->
+        <section id="tabMiembros" class="hidden no-print" aria-label="Gestión de miembros">
+          <article class="card login-card">
+            <h2 class="card__title">Alta de Nuevo Miembro</h2>
+
+            <div class="form-group">
+              <label for="memNum">Número de Socio</label>
+              <input type="text" id="memNum" maxlength="20" placeholder="SOC-003" />
+            </div>
+            <div class="form-group">
+              <label for="memNombre">Nombre Completo</label>
+              <input type="text" id="memNombre" maxlength="120" />
+            </div>
+            <div class="form-group">
+              <label for="memCorreo">Correo</label>
+              <input type="email" id="memCorreo" maxlength="100" />
+            </div>
+            <div class="form-group">
+              <label for="memPass">Contraseña Inicial</label>
+              <input type="password" id="memPass" autocomplete="new-password" placeholder="Mínimo 6 caracteres" />
+            </div>
+            <div class="form-group">
+              <label for="memCuota">Cuota Mensual Base ($)</label>
+              <input type="number" id="memCuota" value="500" min="0" step="0.01" />
+            </div>
+
+            <button type="button" onclick="crearMiembro()">Registrar Miembro</button>
+          </article>
+
+          <article class="card">
+            <h2 class="card__title">Padrón de Usuarios</h2>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>ID</th><th>No. Socio</th><th>Nombre</th><th>Correo</th><th>Rol</th><th>Cuota Base</th><th>Estado</th><th>Acciones</th></tr>
+                </thead>
+                <tbody id="tablaMiembros"></tbody>
+              </table>
+            </div>
+          </article>
+        </section>
+      </div>
+
+      <!-- ============ PORTAL DEL MIEMBRO (solo lectura) ============ -->
+      <div id="miembroView" class="hidden">
+        <article class="card">
+          <span class="kpi__label">Tu Saldo Pendiente por Liquidar</span>
+          <h2 id="memSaldoPendiente" class="kpi__value text-warn">$0.00</h2>
+        </article>
+
+        <article class="card">
+          <h2 class="card__title">Mis Cuotas y Cargos Asignados</h2>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Concepto</th><th>Tipo</th><th>Vence</th><th>Total</th><th>Abonado</th><th>Pendiente</th><th>Estatus</th></tr>
+              </thead>
+              <tbody id="memTablaCargos"></tbody>
+            </table>
+          </div>
+        </article>
+
+        <article class="card">
+          <h2 class="card__title">Historial de Mis Abonos / Recibos</h2>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Folio</th><th>Fecha</th><th>Concepto</th><th>Método</th><th>Referencia</th><th>Monto Abonado</th></tr>
+              </thead>
+              <tbody id="memTablaPagos"></tbody>
+            </table>
+          </div>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    let token = localStorage.getItem('token');
+    let usuario = JSON.parse(localStorage.getItem('usuario') || 'null');
+    let ultimoCorte = null;
+    let cargosCache = [];
+
+    // ---------- Utilidades ----------
+    // Escapa texto antes de meterlo en innerHTML (previene XSS almacenado)
+    const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const $ = (id) => document.getElementById(id);
+    const dinero = (v) => '$' + Number(v).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const fecha = (v) => (v ? new Date(v).toLocaleDateString('es-MX') : '-');
+    const fechaHora = (v) => new Date(v).toLocaleString('es-MX');
+    const hoyISO = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+    const filas = (arr, cols, vacio) =>
+      arr.length ? arr.map((r) => `<tr>${cols(r)}</tr>`).join('') : `<tr><td class="empty" colspan="${vacio}">Sin registros</td></tr>`;
+
+    async function api(url, method = 'GET', body = null) {
+      const opts = { method, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` } };
+      if (body) opts.body = JSON.stringify(body);
+      const res = await fetch(url, opts);
+      let data = {};
+      try { data = await res.json(); } catch { /* respuesta sin JSON */ }
+      if (res.status === 401) { logout(); throw new Error('Sesión expirada. Inicia sesión de nuevo.'); }
+      if (!res.ok) throw new Error(data.error || 'Error en la petición');
+      return data;
+    }
+
+    // ---------- Sesión ----------
+    async function login() {
+      $('loginError').innerText = '';
+      try {
+        const res = await fetch('/api/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ correo: $('loginCorreo').value, password: $('loginPass').value })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error);
+        token = data.token;
+        usuario = data.usuario;
+        localStorage.setItem('token', token);
+        localStorage.setItem('usuario', JSON.stringify(usuario));
+        iniciarApp();
+      } catch (e) {
+        $('loginError').innerText = e.message;
+      }
+    }
+
+    function logout() {
+      localStorage.clear();
+      location.reload();
+    }
+
+    function mostrarTab(id) {
+      ['tabCargos', 'tabEgresos', 'tabCorte', 'tabMiembros'].forEach((t) => {
+        $(t).classList.add('hidden');
+        $('btn' + t.charAt(0).toUpperCase() + t.slice(1)).classList.remove('tab-active');
+      });
+      $(id).classList.remove('hidden');
+      $('btn' + id.charAt(0).toUpperCase() + id.slice(1)).classList.add('tab-active');
+    }
+
+    async function iniciarApp() {
+      if (!token || !usuario) return;
+      $('loginView').classList.add('hidden');
+      $('appView').classList.remove('hidden');
+      $('userInfo').innerText = `${usuario.nombre_completo} (${usuario.rol})`;
+
+      try {
+        if (usuario.rol === 'ADMIN') {
+          $('adminView').classList.remove('hidden');
+          $('corteInicio').value = hoyISO().slice(0, 8) + '01';
+          $('corteFin').value = hoyISO();
+          const d = new Date();
+          $('cargoMes').value = d.getMonth() + 1;
+          $('cargoAnio').value = d.getFullYear();
+          mostrarTab('tabCargos');
+          ajustarFormCargo();
+          await cargarDatosAdmin();
+        } else {
+          $('miembroView').classList.remove('hidden');
+          await cargarDatosMiembro();
+        }
+      } catch (e) {
+        alert(e.message);
+      }
+    }
+
+    // ---------- Admin ----------
+    async function cargarDatosAdmin() {
+      const [res, miembros, cargos, egresos] = await Promise.all([
+        api('/api/admin/resumen'), api('/api/admin/miembros'), api('/api/admin/cargos'), api('/api/admin/egresos')
+      ]);
+      cargosCache = cargos;
+
+      $('kpiRecaudado').innerText = dinero(res.total_recaudado);
+      $('kpiGastado').innerText = dinero(res.total_gastado);
+      $('kpiNeto').innerText = dinero(res.saldo_neto);
+      $('kpiPorCobrar').innerText = dinero(res.total_por_cobrar);
+
+      $('tablaMiembros').innerHTML = filas(miembros, (m) => `
+        <td>${m.id_usuario}</td><td>${esc(m.numero_socio) || '-'}</td><td>${esc(m.nombre_completo)}</td>
+        <td>${esc(m.correo)}</td><td>${m.rol}</td><td>${dinero(m.cuota_mensual_base)}</td>
+        <td><span class="badge ${m.activo ? 'ACTIVO' : 'INACTIVO'}">${m.activo ? 'ACTIVO' : 'INACTIVO'}</span></td>
+        <td>${m.rol === 'MIEMBRO' ? `
+          <button type="button" class="btn-sm btn-secondary" onclick="editarCuota(${m.id_usuario}, ${Number(m.cuota_mensual_base)})">Cuota</button>
+          <button type="button" class="btn-sm ${m.activo ? 'btn-danger' : 'btn-ok'}" onclick="cambiarActivo(${m.id_usuario}, ${!m.activo})">${m.activo ? 'Dar de baja' : 'Reactivar'}</button>` : '-'}</td>`, 8);
+
+      $('cargoUsuario').innerHTML = miembros
+        .filter((m) => m.rol === 'MIEMBRO' && m.activo)
+        .map((m) => `<option value="${m.id_usuario}">${esc(m.numero_socio || 'S/N')} - ${esc(m.nombre_completo)}</option>`)
+        .join('');
+
+      $('tablaCargos').innerHTML = filas(cargos, (c) => `
+        <td>${c.id_cargo}</td><td>${esc(c.nombre_completo)}</td><td>${esc(c.concepto)}</td><td>${fecha(c.fecha_vencimiento)}</td>
+        <td>${dinero(c.monto_total)}</td><td>${dinero(c.monto_pagado)}</td><td>${dinero(c.saldo_pendiente)}</td>
+        <td><span class="badge ${c.estatus}">${c.estatus}</span></td>`, 8);
+
+      $('pagoCargoSelect').innerHTML = cargos
+        .filter((c) => c.estatus !== 'LIQUIDADO')
+        .map((c) => `<option value="${c.id_cargo}">#${c.id_cargo} - ${esc(c.nombre_completo)} (${esc(c.concepto)}) - Resta: ${dinero(c.saldo_pendiente)}</option>`)
+        .join('');
+
+      $('tablaEgresos').innerHTML = filas(egresos, (e) => `
+        <td>${e.id_egreso}</td><td>${fecha(e.fecha_egreso)}</td><td>${esc(e.concepto)}</td>
+        <td>${esc(e.categoria)}</td><td>${dinero(e.monto)}</td><td>${esc(e.comprobante_ref) || '-'}</td>`, 6);
+    }
+
+    function ajustarFormCargo() {
+      const cuota = $('cargoTipo').value === 'CUOTA_MENSUAL';
+      $('grupoPeriodo').classList.toggle('hidden', !cuota);
+      $('cargoUsuario').disabled = $('cargoTodos').checked;
+    }
+
+    async function crearCargo() {
+      try {
+        const r = await api('/api/admin/cargos', 'POST', {
+          id_usuario: $('cargoUsuario').value,
+          aplicar_todos: $('cargoTodos').checked,
+          tipo_cargo: $('cargoTipo').value,
+          concepto: $('cargoConcepto').value,
+          periodo_mes: $('cargoMes').value,
+          periodo_anio: $('cargoAnio').value,
+          monto_total: $('cargoMonto').value,
+          fecha_vencimiento: $('cargoVence').value || null
+        });
+        alert(`Cargos generados: ${r.creados}` + (r.omitidos ? ` (omitidos: ${r.omitidos}, ya existían o sin cuota base)` : ''));
+        await cargarDatosAdmin();
+      } catch (e) {
+        alert(e.message);
+      }
+    }
+
+    function liquidarTodo() {
+      const c = cargosCache.find((x) => String(x.id_cargo) === $('pagoCargoSelect').value);
+      if (c) $('pagoMonto').value = c.saldo_pendiente;
+    }
+
+    async function registrarPago() {
+      try {
+        const r = await api('/api/admin/pagos', 'POST', {
+          id_cargo: $('pagoCargoSelect').value,
+          monto_abonado: $('pagoMonto').value,
+          metodo_pago: $('pagoMetodo').value,
+          referencia: $('pagoRef').value
+        });
+        alert(`Abono registrado (recibo #${r.id_pago}). Estatus: ${r.estatus}. Saldo: ${dinero(r.saldo_pendiente)}`);
+        $('pagoMonto').value = '';
+        $('pagoRef').value = '';
+        await cargarDatosAdmin();
+      } catch (e) {
+        alert(e.message);
+      }
+    }
+
+    async function registrarEgreso() {
+      try {
+        await api('/api/admin/egresos', 'POST', {
+          concepto: $('egrConcepto').value,
+          categoria: $('egrCategoria').value,
+          monto: $('egrMonto').value,
+          comprobante_ref: $('egrRef').value
+        });
+        alert('Egreso registrado');
+        ['egrConcepto', 'egrCategoria', 'egrMonto', 'egrRef'].forEach((i) => ($(i).value = ''));
+        await cargarDatosAdmin();
+      } catch (e) {
+        alert(e.message);
+      }
+    }
+
+    async function crearMiembro() {
+      try {
+        await api('/api/admin/miembros', 'POST', {
+          numero_socio: $('memNum').value,
+          nombre_completo: $('memNombre').value,
+          correo: $('memCorreo').value,
+          password: $('memPass').value,
+          cuota_mensual_base: $('memCuota').value
+        });
+        alert('Miembro registrado');
+        ['memNum', 'memNombre', 'memCorreo', 'memPass'].forEach((i) => ($(i).value = ''));
+        await cargarDatosAdmin();
+      } catch (e) {
+        alert(e.message);
+      }
+    }
+
+    async function editarCuota(id, actual) {
+      const v = prompt('Nueva cuota mensual base ($):', actual);
+      if (v === null) return;
+      try {
+        await api(`/api/admin/miembros/${id}`, 'PATCH', { cuota_mensual_base: v });
+        await cargarDatosAdmin();
+      } catch (e) {
+        alert(e.message);
+      }
+    }
+
+    async function cambiarActivo(id, activo) {
+      if (!confirm(activo ? '¿Reactivar a este socio?' : '¿Dar de baja a este socio? Ya no podrá iniciar sesión ni recibir cargos masivos.')) return;
+      try {
+        await api(`/api/admin/miembros/${id}`, 'PATCH', { activo });
+        await cargarDatosAdmin();
+      } catch (e) {
+        alert(e.message);
+      }
+    }
+
+    // ---------- Corte de caja ----------
+    async function generarCorte() {
+      try {
+        const fi = $('corteInicio').value;
+        const ff = $('corteFin').value;
+        const data = await api(`/api/admin/corte-caja?fecha_inicio=${encodeURIComponent(fi)}&fecha_fin=${encodeURIComponent(ff)}`);
+        ultimoCorte = data;
+        const r = data.resumen;
+        $('resultadoCorte').classList.remove('hidden');
+        $('lblRango').innerText = `${fi} al ${ff}`;
+        $('lblGenerado').innerText = fechaHora(new Date());
+        $('lblGeneradoPor').innerText = usuario.nombre_completo;
+        $('corteInicial').innerText = dinero(r.saldo_inicial_corte);
+        $('corteIngresos').innerText = dinero(r.total_ingresos);
+        $('corteEgresos').innerText = dinero(r.total_egresos);
+        $('corteNeto').innerText = dinero(r.balance_neto_periodo);
+        $('corteFinal').innerText = dinero(r.saldo_final_caja);
+
+        $('corteTablaIng').innerHTML = filas(data.ingresos, (i) => `
+          <td>${i.id_pago}</td><td>${fechaHora(i.fecha_pago)}</td><td>${esc(i.miembro)}</td><td>${esc(i.concepto)}</td>
+          <td>${i.metodo_pago}</td><td>${esc(i.referencia) || '-'}</td><td>${dinero(i.monto_abonado)}</td>`, 7);
+        $('corteTablaEgr').innerHTML = filas(data.egresos, (e) => `
+          <td>${e.id_egreso}</td><td>${fechaHora(e.fecha_egreso)}</td><td>${esc(e.concepto)}</td>
+          <td>${esc(e.categoria)}</td><td>${dinero(e.monto)}</td><td>${esc(e.comprobante_ref) || '-'}</td>`, 6);
+      } catch (e) {
+        alert(e.message);
+      }
+    }
+
+    function imprimirCorte() {
+      if (!ultimoCorte) return alert('Primero consulta un corte de caja');
+      window.print(); // en el diálogo elige "Guardar como PDF"
+    }
+
+    // CSV completo (resumen + desglose de ingresos y egresos) compatible con Excel (BOM UTF-8)
+    function exportarCSV() {
+      if (!ultimoCorte) return alert('Primero consulta un corte de caja');
+      const q = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+      const linea = (arr) => arr.map(q).join(',');
+      const r = ultimoCorte.resumen;
+      const rg = ultimoCorte.rango;
+      const out = [
+        linea(['CORTE DE CAJA', `${rg.fecha_inicio} al ${rg.fecha_fin}`]),
+        linea(['Concepto', 'Monto']),
+        linea(['Saldo Inicial', r.saldo_inicial_corte]),
+        linea(['Ingresos Periodo', r.total_ingresos]),
+        linea(['Egresos Periodo', r.total_egresos]),
+        linea(['Balance Neto', r.balance_neto_periodo]),
+        linea(['Saldo Final Caja', r.saldo_final_caja]),
+        '',
+        linea(['DESGLOSE DE INGRESOS']),
+        linea(['Folio', 'Fecha', 'Miembro', 'Concepto', 'Metodo', 'Referencia', 'Monto']),
+        ...ultimoCorte.ingresos.map((i) => linea([i.id_pago, fechaHora(i.fecha_pago), i.miembro, i.concepto, i.metodo_pago, i.referencia, i.monto_abonado])),
+        '',
+        linea(['DESGLOSE DE EGRESOS']),
+        linea(['Folio', 'Fecha', 'Concepto', 'Categoria', 'Monto', 'Comprobante']),
+        ...ultimoCorte.egresos.map((e) => linea([e.id_egreso, fechaHora(e.fecha_egreso), e.concepto, e.categoria, e.monto, e.comprobante_ref]))
+      ].join('\r\n');
+      const blob = new Blob(['\uFEFF' + out], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `corte_caja_${rg.fecha_inicio}_${rg.fecha_fin}.csv`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    }
+
+    // ---------- Portal del miembro ----------
+    async function cargarDatosMiembro() {
+      const data = await api('/api/miembro/estado-cuenta');
+      $('memSaldoPendiente').innerText = dinero(data.saldo_pendiente_total);
+
+      $('memTablaCargos').innerHTML = filas(data.cargos, (c) => `
+        <td>${esc(c.concepto)}</td><td>${c.tipo_cargo}</td><td>${fecha(c.fecha_vencimiento)}</td>
+        <td>${dinero(c.monto_total)}</td><td>${dinero(c.monto_pagado)}</td><td>${dinero(c.saldo_pendiente)}</td>
+        <td><span class="badge ${c.estatus}">${c.estatus}</span></td>`, 7);
+
+      $('memTablaPagos').innerHTML = filas(data.pagos, (p) => `
+        <td>${p.id_pago}</td><td>${fechaHora(p.fecha_pago)}</td><td>${esc(p.concepto)}</td>
+        <td>${p.metodo_pago}</td><td>${esc(p.referencia) || '-'}</td><td>${dinero(p.monto_abonado)}</td>`, 6);
+    }
+
+    iniciarApp();
+  </script>
+</body>
+</html>
